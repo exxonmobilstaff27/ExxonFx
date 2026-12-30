@@ -1,0 +1,259 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Jerry Panama brokerage client account and security posture",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["trader", "admin"] },
+        "status": { "type": "string", "enum": ["active", "restricted", "suspended"] },
+        "kycTier": { "type": "string", "enum": ["Tier 1", "Tier 2", "Institutional"] },
+        "mfaEnabled": { "type": "boolean" },
+        "mfaMethod": { "type": "string", "enum": ["none", "totp", "biometric", "hardware_key"] },
+        "biometricEnrolled": { "type": "boolean" },
+        "pushNotificationsEnabled": { "type": "boolean" },
+        "cashUsdBalance": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "role",
+        "status",
+        "kycTier",
+        "mfaEnabled",
+        "mfaMethod",
+        "biometricEnrolled",
+        "pushNotificationsEnabled",
+        "cashUsdBalance",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PortfolioHolding": {
+      "title": "PortfolioHolding",
+      "description": "Crypto asset balance held within a user portfolio",
+      "type": "object",
+      "properties": {
+        "assetSymbol": { "type": "string", "minLength": 2, "maxLength": 16, "pattern": "^[A-Z0-9]+$" },
+        "assetName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "quantity": { "type": "number" },
+        "avgCostUsd": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["assetSymbol", "assetName", "quantity", "avgCostUsd", "updatedAt"]
+    },
+    "ConnectedWallet": {
+      "title": "ConnectedWallet",
+      "description": "External hardware or Web3 wallet linked to a user brokerage account",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "provider": { "type": "string", "enum": ["Panama Cold Vault", "Ledger Hardware", "MetaMask", "Phantom", "Coinbase Wallet"] },
+        "network": { "type": "string", "enum": ["Bitcoin", "Ethereum", "Solana", "Polygon", "Arbitrum"] },
+        "address": { "type": "string", "minLength": 10, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["connected", "verified", "locked"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "label", "provider", "network", "address", "status", "createdAt"]
+    },
+    "TradeOrder": {
+      "title": "TradeOrder",
+      "description": "Executed or open cryptocurrency trade order on Jerry Panama",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userEmail": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "pair": { "type": "string", "minLength": 5, "maxLength": 20 },
+        "baseAsset": { "type": "string", "minLength": 2, "maxLength": 16, "pattern": "^[A-Z0-9]+$" },
+        "side": { "type": "string", "enum": ["buy", "sell"] },
+        "orderType": { "type": "string", "enum": ["market", "limit", "stop_limit"] },
+        "quantity": { "type": "number" },
+        "priceUsd": { "type": "number" },
+        "totalUsd": { "type": "number" },
+        "feeUsd": { "type": "number" },
+        "status": { "type": "string", "enum": ["filled", "open", "pending", "flagged", "cancelled"] },
+        "complianceNote": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "userEmail",
+        "pair",
+        "baseAsset",
+        "side",
+        "orderType",
+        "quantity",
+        "priceUsd",
+        "totalUsd",
+        "feeUsd",
+        "status",
+        "complianceNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "24/7 private client support inquiry",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userEmail": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "subject": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "category": { "type": "string", "enum": ["Trading & Execution", "Wallet & Custody", "MFA & Security", "Account & KYC"] },
+        "priority": { "type": "string", "enum": ["normal", "urgent"] },
+        "status": { "type": "string", "enum": ["open", "in_progress", "resolved"] },
+        "lastMessage": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "assignedDesk": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "userEmail",
+        "subject",
+        "category",
+        "priority",
+        "status",
+        "lastMessage",
+        "assignedDesk",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SupportMessage": {
+      "title": "SupportMessage",
+      "description": "Individual message within a 24/7 support ticket",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "senderRole": { "type": "string", "enum": ["client", "specialist", "admin"] },
+        "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "senderName", "senderRole", "body", "createdAt"]
+    },
+    "AdCampaign": {
+      "title": "AdCampaign",
+      "description": "Live sponsored advertising placement on Jerry Panama",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerEmail": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "advertiserName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "headline": { "type": "string", "minLength": 4, "maxLength": 120 },
+        "bodyCopy": { "type": "string", "minLength": 8, "maxLength": 260 },
+        "ctaLabel": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "targetView": { "type": "string", "enum": ["trading", "wallet", "mobile", "support"] },
+        "targetPair": { "type": "string", "minLength": 5, "maxLength": 20 },
+        "placement": { "type": "string", "enum": ["overview_spotlight", "trading_banner", "market_feed"] },
+        "dailyBudgetUsd": { "type": "number" },
+        "impressions": { "type": "number" },
+        "clicks": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "paused", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "ownerEmail",
+        "advertiserName",
+        "headline",
+        "bodyCopy",
+        "ctaLabel",
+        "targetView",
+        "targetPair",
+        "placement",
+        "dailyBudgetUsd",
+        "impressions",
+        "clicks",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomerTransaction": {
+      "title": "CustomerTransaction",
+      "description": "Real-time customer transaction, pending request, or admin account update visible on customer dashboard",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["deposit", "withdrawal", "admin_credit", "admin_debit", "trade_update", "account_update", "support_update", "ad_update"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "detail": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "amountUsd": { "type": "number" },
+        "status": { "type": "string", "enum": ["completed", "pending", "flagged", "rejected", "info"] },
+        "performedBy": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "performedByRole": { "type": "string", "enum": ["admin", "client"] },
+        "readByUser": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "title", "detail", "amountUsd", "status", "performedBy", "performedByRole", "readByUser", "createdAt", "updatedAt"]
+    },
+    "AdminSeat": {
+      "title": "AdminSeat",
+      "description": "Pre-authorized admin operator seat supporting up to 5 concurrent administrators",
+      "type": "object",
+      "properties": {
+        "seatKey": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "roleLabel": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "addedBy": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "linkedUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seatKey", "email", "displayName", "roleLabel", "status", "addedBy", "linkedUid", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account profiles, security settings, and USD cash balance"
+    },
+    "/users/{userId}/holdings/{assetId}": {
+      "schema": { "$ref": "#/entities/PortfolioHolding" },
+      "description": "User cryptocurrency asset holdings and average cost basis"
+    },
+    "/users/{userId}/wallets/{walletId}": {
+      "schema": { "$ref": "#/entities/ConnectedWallet" },
+      "description": "User linked hardware and Web3 wallets"
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/CustomerTransaction" },
+      "description": "Live customer transactions, pending deposits/withdrawals, and admin actions visible on the customer dashboard"
+    },
+    "/trades/{tradeId}": {
+      "schema": { "$ref": "#/entities/TradeOrder" },
+      "description": "Brokerage order and trade execution ledger"
+    },
+    "/supportTickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "24/7 client concierge support tickets"
+    },
+    "/supportTickets/{ticketId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/SupportMessage" },
+      "description": "Messages inside a support ticket thread"
+    },
+    "/adCampaigns/{campaignId}": {
+      "schema": { "$ref": "#/entities/AdCampaign" },
+      "description": "Live institutional partner and crypto protocol advertising campaigns"
+    },
+    "/adminSeats/{seatKey}": {
+      "schema": { "$ref": "#/entities/AdminSeat" },
+      "description": "Authorized admin team seats (up to 5 concurrent operators)"
+    }
+  }
+}

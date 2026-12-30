@@ -1,0 +1,6 @@
+{
+  "name": "Jerry Panama",
+  "description": "Jerry Panama is a digital asset brokerage featuring live cryptocurrency trading, portfolio tracking, hardware wallet custody, multi-factor authentication, 24/7 private client support, iOS and Android mobile apps, and administrative trade monitoring.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
