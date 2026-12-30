@@ -31,6 +31,7 @@ import { CandlestickChart } from './CandlestickChart';
 import { PortfolioPerformanceChart } from './PortfolioPerformanceChart';
 import { MarketSignalBar } from './MarketSignalBar';
 import { LivePrice } from './LivePrice';
+import { PriceAlertsWidget } from './PriceAlertsWidget';
 
 interface TradingDashboardProps {
   user: User | null;
@@ -846,6 +847,20 @@ export const TradingDashboard: React.FC<TradingDashboardProps> = ({
             : 100000 + 0.45 * 43500 + 3.2 * 2390
         }
         isSignedIn={Boolean(user)}
+      />
+
+      {/* Quick Price Alert Management Widget */}
+      <PriceAlertsWidget
+        scopeId={user?.uid}
+        markets={markets}
+        defaultPair={selectedPair}
+        compact
+        onTradePair={(pair) => {
+          onSelectPair(pair);
+          setLimitPriceInput('');
+          setFeedback(null);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
       />
 
       {/* Portfolio Holdings & Live Order Ledger */}

@@ -17,6 +17,7 @@ import {
   auth,
   BOOTSTRAP_ADMIN_EMAIL,
   buildFirestoreErrorInfo,
+  clearDriveAccessToken,
   clearGmailAccessToken,
   db,
   handleFirestoreError,
@@ -64,10 +65,21 @@ import { TradingBotsSection } from './components/TradingBotsSection';
 import { ExxonFxLogo } from './components/ExxonFxLogo';
 import { LivePrice } from './components/LivePrice';
 import { useSupportSettings } from './lib/supportSettings';
+import { PortfolioAnalyticsTab } from './components/PortfolioAnalyticsTab';
+import {
+  fireBrowserNotification,
+  loadAlertPreferences,
+  loadPriceAlerts,
+  playAlertChime,
+  savePriceAlerts,
+  usePriceAlerts,
+  type PriceAlert,
+} from './lib/priceAlerts';
 
 type ViewKey =
   | 'overview'
   | 'trading'
+  | 'analytics'
   | 'wallet'
   | 'mobile'
   | 'support'
@@ -106,6 +118,7 @@ function BrokerageShell() {
   const [liveOrderBook, setLiveOrderBook] = useState<LiveOrderBookSnapshot | null>(null);
   const [tradePrintsByPair, setTradePrintsByPair] = useState<Record<string, MarketTradePrint[]>>({});
   const [autoFillNotice, setAutoFillNotice] = useState<string | null>(null);
+  const [triggeredToasts, setTriggeredToasts] = useState<PriceAlert[]>([]);
 
   const selectedPairRef = useRef(selectedPair);
   selectedPairRef.current = selectedPair;
@@ -116,6 +129,8 @@ function BrokerageShell() {
   const fillingOrderIdsRef = useRef<Set<string>>(new Set());
 
   const brandSettings = useSupportSettings();
+  const alertScopeId = user?.uid ?? 'guest';
+  const { alerts: activeUserAlerts } = usePriceAlerts(alertScopeId);
 
   useEffect(() => {
     document.title = `${brandSettings.brokerName} | ${brandSettings.institutionalName}`;
@@ -477,6 +492,7 @@ function BrokerageShell() {
 
       if (!firebaseUser) {
         clearGmailAccessToken();
+        clearDriveAccessToken();
         setProfile(null);
         setHasAdminDoc(false);
         setHoldings([]);
@@ -755,6 +771,58 @@ function BrokerageShell() {
     });
   }, [markets, trades, user, profile, holdings]);
 
+  // 6. Global live price alert monitor (evaluates thresholds across all tabs)
+  useEffect(() => {
+    const currentAlerts = loadPriceAlerts(alertScopeId);
+    if (currentAlerts.length === 0) return;
+
+    const newlyTriggered: PriceAlert[] = [];
+    let changed = false;
+
+    const updatedAlerts = currentAlerts.map((alert) => {
+      if (alert.status !== 'active') return alert;
+      const live = markets.find((m) => m.pair === alert.pair);
+      if (!live) return alert;
+
+      const hit =
+        alert.condition === 'above'
+          ? live.price >= alert.targetPrice
+          : live.price <= alert.targetPrice;
+
+      if (!hit) return alert;
+
+      changed = true;
+      const fired: PriceAlert = {
+        ...alert,
+        status: 'triggered',
+        triggeredAt: Date.now(),
+        triggeredPrice: live.price,
+      };
+      newlyTriggered.push(fired);
+      return fired;
+    });
+
+    if (!changed) return;
+
+    savePriceAlerts(alertScopeId, updatedAlerts);
+    setTriggeredToasts((prev) => [...newlyTriggered, ...prev].slice(0, 4));
+
+    const prefs = loadAlertPreferences();
+    if (prefs.soundEnabled) {
+      playAlertChime();
+    }
+    if (prefs.browserNotifications) {
+      newlyTriggered.forEach((al) => {
+        fireBrowserNotification(
+          `${brandSettings.brokerName} Price Alert: ${al.pair}`,
+          `${al.symbol} ${al.condition === 'above' ? 'rose above' : 'dropped below'} ${formatUsd(
+            al.targetPrice
+          )} (now ${formatUsd(al.triggeredPrice ?? al.targetPrice)})`
+        );
+      });
+    }
+  }, [markets, alertScopeId, brandSettings.brokerName]);
+
   const handleSignIn = useCallback(() => {
     setAuthError(null);
     setAuthModalOpen(true);
@@ -809,14 +877,28 @@ function BrokerageShell() {
 
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium">
             {(
-              view === 'account_holders'
+              view === 'overview' && !user
                 ? ([
                     { key: 'trading', label: 'Markets' },
+                    { key: 'bots', label: 'Trading Bots' },
+                    { key: 'support', label: 'Support' },
+                  ] as const)
+                : view === 'overview' && user
+                ? ([
+                    { key: 'trading', label: 'Markets' },
+                    { key: 'bots', label: 'Trading Bots' },
+                    { key: 'support', label: 'Support' },
+                  ] as const)
+                : view === 'account_holders'
+                ? ([
+                    { key: 'trading', label: 'Markets' },
+                    { key: 'analytics', label: 'Analytics' },
                     { key: 'bots', label: 'Trading Bots' },
                     { key: 'wallet', label: 'Wallet & MFA' },
                   ] as const)
                 : ([
                     { key: 'trading', label: 'Markets' },
+                    { key: 'analytics', label: 'Analytics' },
                     { key: 'bots', label: 'Trading Bots' },
                     { key: 'wallet', label: 'Wallet & MFA' },
                     { key: 'support', label: 'Support' },
@@ -837,15 +919,26 @@ function BrokerageShell() {
             ))}
           </nav>
 
-          <div className="shrink-0">
+          <div className="shrink-0 flex items-center gap-2.5">
             {user ? (
-              <button
-                type="button"
-                onClick={signOutUser}
-                className="px-4 py-2 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 text-xs font-semibold hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
-              >
-                Sign Out
-              </button>
+              <>
+                {view === 'overview' && (
+                  <button
+                    type="button"
+                    onClick={() => handleNavigate('account_holders')}
+                    className="px-4 py-2 rounded-lg bg-amber-500 text-slate-950 text-xs font-semibold hover:bg-amber-400 transition-colors whitespace-nowrap shrink-0"
+                  >
+                    My Dashboard
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={signOutUser}
+                  className="px-4 py-2 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 text-xs font-semibold hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
+                >
+                  Sign Out
+                </button>
+              </>
             ) : (
               <button
                 type="button"
@@ -862,9 +955,18 @@ function BrokerageShell() {
       {/* Mobile Nav Strip */}
       <div className="md:hidden border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0C0F14] px-4 py-2 flex items-center gap-4 overflow-x-auto text-xs font-medium">
         {(
-          view === 'account_holders'
+          view === 'overview'
+            ? ([
+                { key: 'overview', label: 'Home' },
+                { key: 'trading', label: 'Markets' },
+                { key: 'bots', label: 'Trading Bots' },
+                { key: 'mobile', label: 'Mobile' },
+                { key: 'support', label: 'Support' },
+              ] as const)
+            : view === 'account_holders'
             ? ([
                 { key: 'trading', label: 'Markets' },
+                { key: 'analytics', label: 'Analytics' },
                 { key: 'bots', label: 'Trading Bots' },
                 { key: 'wallet', label: 'Wallet & MFA' },
                 { key: 'mobile', label: 'Mobile' },
@@ -872,6 +974,7 @@ function BrokerageShell() {
             : ([
                 { key: 'overview', label: 'Home' },
                 { key: 'trading', label: 'Markets' },
+                { key: 'analytics', label: 'Analytics' },
                 { key: 'bots', label: 'Trading Bots' },
                 { key: 'wallet', label: 'Wallet & MFA' },
                 { key: 'mobile', label: 'Mobile' },
@@ -925,7 +1028,7 @@ function BrokerageShell() {
                   : `${btcQuote.change24h.toFixed(2)}%`}
               </span>
             </button>
-            {profile && (
+            {profile && view !== 'overview' && (
               <>
                 <span className="text-slate-300 dark:text-slate-700">|</span>
                 <span>
@@ -940,7 +1043,23 @@ function BrokerageShell() {
           </div>
 
           <div className="flex flex-wrap items-center gap-4">
-            {user && unreadAdminUpdatesCount > 0 && (
+            {view !== 'overview' && activeUserAlerts.length > 0 && (
+              <button
+                type="button"
+                onClick={() => handleNavigate('analytics')}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-600 dark:text-amber-400 hover:underline whitespace-nowrap shrink-0"
+              >
+                <Bell className="w-3.5 h-3.5" />
+                <span>
+                  Alerts ({activeUserAlerts.filter((a) => a.status === 'active').length} active
+                  {activeUserAlerts.filter((a) => a.status === 'triggered').length > 0
+                    ? ` · ${activeUserAlerts.filter((a) => a.status === 'triggered').length} hit`
+                    : ''}
+                  )
+                </span>
+              </button>
+            )}
+            {view !== 'overview' && user && unreadAdminUpdatesCount > 0 && (
               <button
                 type="button"
                 onClick={() => handleNavigate('account_holders')}
@@ -1033,6 +1152,17 @@ function BrokerageShell() {
             onNavigate={handleNavigate}
           />
         )}
+        {view === 'analytics' && (
+          <PortfolioAnalyticsTab
+            user={user}
+            profile={profile}
+            holdings={holdings}
+            markets={markets}
+            trades={trades}
+            onRequireSignIn={handleSignIn}
+            onNavigateTrading={(pair) => handleNavigate('trading', pair)}
+          />
+        )}
         {view === 'wallet' && (
           <WalletSecurityCenter
             user={user}
@@ -1108,6 +1238,71 @@ function BrokerageShell() {
         currentUser={user}
         onRefreshVerification={handleRefreshVerification}
       />
+
+      {/* Live Triggered Price Alert Toasts */}
+      {triggeredToasts.length > 0 && (
+        <div
+          className="fixed bottom-5 left-5 z-50 flex flex-col gap-2.5 w-[340px] max-w-[calc(100vw-2.5rem)]"
+          role="status"
+          aria-live="polite"
+        >
+          {triggeredToasts.map((al) => (
+            <div
+              key={al.id}
+              className="rounded-xl bg-[#0D1117] border border-amber-500/50 text-white shadow-2xl p-4 flex items-start justify-between gap-3 text-xs"
+            >
+              <div className="space-y-1 min-w-0">
+                <div className="flex items-center gap-1.5 font-semibold text-amber-400">
+                  <Bell className="w-3.5 h-3.5 shrink-0" />
+                  <span>Price Alert Triggered · {al.pair}</span>
+                </div>
+                <p className="text-slate-200 leading-relaxed">
+                  {al.symbol} {al.condition === 'above' ? 'rose above' : 'dropped below'}{' '}
+                  <span className="font-mono font-semibold">{formatUsd(al.targetPrice)}</span> — live at{' '}
+                  <span className="font-mono font-semibold text-emerald-400">
+                    {formatUsd(al.triggeredPrice ?? al.targetPrice)}
+                  </span>
+                </p>
+                {al.note && (
+                  <p className="text-[11px] text-slate-400 truncate">{al.note}</p>
+                )}
+                <div className="pt-1 flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleNavigate('trading', al.pair);
+                      setTriggeredToasts((prev) => prev.filter((item) => item.id !== al.id));
+                    }}
+                    className="font-semibold text-amber-400 hover:underline"
+                  >
+                    Trade {al.symbol}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleNavigate('analytics');
+                      setTriggeredToasts((prev) => prev.filter((item) => item.id !== al.id));
+                    }}
+                    className="text-slate-300 hover:text-white"
+                  >
+                    Manage Alerts
+                  </button>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setTriggeredToasts((prev) => prev.filter((item) => item.id !== al.id))
+                }
+                aria-label="Dismiss price alert"
+                className="p-1 text-slate-400 hover:text-white shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -30,6 +30,7 @@ import {
   Plus,
   Phone,
   Building2,
+  HardDrive,
 } from 'lucide-react';
 import {
   BOOTSTRAP_ADMIN_EMAIL,
@@ -58,6 +59,7 @@ import {
 import { GmailConfirmModal, GoogleSignInMark } from './GmailConfirmModal';
 import { ExxonFxLogo } from './ExxonFxLogo';
 import { AdminAnalyticsPanel } from './AdminAnalyticsPanel';
+import { GoogleDriveVault } from './GoogleDriveVault';
 import { formatAssetQty, formatUsd } from '../lib/marketData';
 import {
   emailToSeatKey,
@@ -103,7 +105,7 @@ const formatDateTime = (ts: unknown): string => {
   });
 };
 
-type AdminTab = 'analytics' | 'users' | 'enquiries' | 'transactions' | 'trades' | 'tickets' | 'team' | 'settings';
+type AdminTab = 'analytics' | 'users' | 'enquiries' | 'transactions' | 'trades' | 'tickets' | 'drive' | 'team' | 'settings';
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({
   user,
@@ -1381,6 +1383,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             { id: 'transactions', label: 'Transactions & Funding', icon: ArrowLeftRight },
             { id: 'trades', label: `Trades (${allTrades.length})`, icon: Activity },
             { id: 'tickets', label: `Support (${generalTickets.length})`, icon: Headphones },
+            { id: 'drive', label: 'Drive Vault', icon: HardDrive },
             { id: 'settings', label: 'Brand & Support', icon: Settings },
           ] as const
         ).map((tab) => {
@@ -1402,6 +1405,28 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           );
         })}
       </div>
+
+      {/* Tab: Google Drive Compliance & Broker Document Vault */}
+      {activeTab === 'drive' && (
+        <GoogleDriveVault
+          title="Broker Google Drive Vault"
+          subtitle="Organize compliance documents, upload verification records, and export client registry CSV snapshots directly to Google Drive."
+          exportCsvLabel="Export Users CSV"
+          buildExportCsv={() => {
+            const rows: string[] = [
+              'UID,Name,Email,Status,KYC Tier,Cash USD',
+              ...usersList.map(
+                (u) =>
+                  `${u.uid},"${u.displayName.replace(/"/g, '""')}",${u.email},${u.status},${u.kycTier},${u.cashUsdBalance.toFixed(2)}`
+              ),
+            ];
+            return {
+              filename: `Broker_Clients_${new Date().toISOString().slice(0, 10)}.csv`,
+              content: rows.join('\n'),
+            };
+          }}
+        />
+      )}
 
       {/* Tab: Operations Analytics, CSV Exports & Customer Broadcast */}
       {activeTab === 'analytics' && (

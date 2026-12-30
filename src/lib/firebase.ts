@@ -32,14 +32,37 @@ googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export const GMAIL_SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
 
+export const GOOGLE_DRIVE_SCOPES = [
+  'https://www.googleapis.com/auth/drive',
+  'https://www.googleapis.com/auth/drive.activity',
+  'https://www.googleapis.com/auth/drive.activity.readonly',
+  'https://www.googleapis.com/auth/drive.appdata',
+  'https://www.googleapis.com/auth/drive.apps.readonly',
+  'https://www.googleapis.com/auth/drive.file',
+  'https://www.googleapis.com/auth/drive.install',
+  'https://www.googleapis.com/auth/drive.meet.readonly',
+  'https://www.googleapis.com/auth/drive.metadata',
+  'https://www.googleapis.com/auth/drive.metadata.readonly',
+  'https://www.googleapis.com/auth/drive.photos.readonly',
+  'https://www.googleapis.com/auth/drive.readonly',
+  'https://www.googleapis.com/auth/drive.scripts',
+] as const;
+
 // Dedicated provider for administrators enabling direct customer Gmail alerts.
 // Keeps standard customer sign-in free of unnecessary Gmail permissions.
 const googleGmailProvider = new GoogleAuthProvider();
 googleGmailProvider.addScope(GMAIL_SEND_SCOPE);
 googleGmailProvider.setCustomParameters({ prompt: 'select_account' });
 
-// In-memory only OAuth access token cache (never stored in localStorage/sessionStorage).
+// Dedicated provider for Google Drive Vault features (preserves Gmail scope as well).
+const googleDriveProvider = new GoogleAuthProvider();
+googleDriveProvider.addScope(GMAIL_SEND_SCOPE);
+GOOGLE_DRIVE_SCOPES.forEach((scope) => googleDriveProvider.addScope(scope));
+googleDriveProvider.setCustomParameters({ prompt: 'select_account' });
+
+// In-memory only OAuth access token caches (never stored in localStorage/sessionStorage).
 let cachedGmailAccessToken: string | null = null;
+let cachedDriveAccessToken: string | null = null;
 
 export const BOOTSTRAP_ADMIN_EMAIL = 'exxonmobilstaff27@gmail.com';
 
@@ -163,6 +186,28 @@ export function clearGmailAccessToken(): void {
   cachedGmailAccessToken = null;
 }
 
+export async function connectGoogleDrive(): Promise<{ user: User; accessToken: string }> {
+  const result = await signInWithPopup(auth, googleDriveProvider);
+  const credential = GoogleAuthProvider.credentialFromResult(result);
+  if (!credential?.accessToken) {
+    throw new Error('Could not obtain Google Drive permission from Google.');
+  }
+  cachedDriveAccessToken = credential.accessToken;
+  return { user: result.user, accessToken: cachedDriveAccessToken };
+}
+
+export function getDriveAccessToken(): string | null {
+  return cachedDriveAccessToken;
+}
+
+export function hasDriveAccessToken(): boolean {
+  return Boolean(cachedDriveAccessToken);
+}
+
+export function clearDriveAccessToken(): void {
+  cachedDriveAccessToken = null;
+}
+
 export async function signInWithEmail(email: string, password: string): Promise<User> {
   const result = await signInWithEmailAndPassword(auth, email.trim(), password);
   return result.user;
@@ -202,6 +247,7 @@ export async function resendVerificationEmail(user: User): Promise<void> {
 
 export async function signOutUser(): Promise<void> {
   cachedGmailAccessToken = null;
+  cachedDriveAccessToken = null;
   await firebaseSignOut(auth);
 }
 

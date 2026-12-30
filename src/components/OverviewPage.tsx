@@ -1,9 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   ArrowRight,
   ArrowUpRight,
-  Bell,
   Shield,
   Smartphone,
   Headphones,
@@ -24,7 +23,6 @@ import type {
   UserAccount,
 } from '../types/broker';
 import { formatUsd } from '../lib/marketData';
-import { PortfolioPerformanceChart } from './PortfolioPerformanceChart';
 import { LiveAdPlacement } from './LiveAdPlacement';
 import { LiveBrokerVideos } from './LiveBrokerVideos';
 import { MarketSignalBar } from './MarketSignalBar';
@@ -189,9 +187,9 @@ const ImageWithFallback: React.FC<ImageWithFallbackProps> = ({
 export const OverviewPage: React.FC<OverviewPageProps> = ({
   user,
   profile,
-  holdings,
+  holdings: _holdings,
   markets,
-  transactions,
+  transactions: _transactions,
   activeCampaigns,
   onRequireSignIn,
   onNavigate,
@@ -209,41 +207,6 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-
-  const unreadAdminTx = useMemo(
-    () => transactions.filter((t) => t.performedByRole === 'admin' && !t.readByUser),
-    [transactions]
-  );
-  const pendingTxCount = useMemo(
-    () => transactions.filter((t) => t.status === 'pending').length,
-    [transactions]
-  );
-  const { totalEquity, costBasis, cashUsdBalance } = useMemo(() => {
-    if (!user || !profile) {
-      const btcPrice = markets[0]?.price ?? 43978.73;
-      const ethPrice = markets[1]?.price ?? 2418.4;
-      return {
-        totalEquity: 100000 + 0.45 * btcPrice + 3.2 * ethPrice,
-        costBasis: 100000 + 0.45 * 43500 + 3.2 * 2390,
-        cashUsdBalance: 100000,
-      };
-    }
-    let cryptoVal = 0;
-    let basis = 0;
-    holdings
-      .filter((h) => h.quantity > 0)
-      .forEach((h) => {
-        const market = markets.find((m) => m.symbol === h.assetSymbol);
-        cryptoVal += h.quantity * (market?.price ?? h.avgCostUsd);
-        basis += h.quantity * h.avgCostUsd;
-      });
-    const cash = profile.cashUsdBalance ?? 0;
-    return {
-      totalEquity: cash + cryptoVal,
-      costBasis: cash + basis,
-      cashUsdBalance: cash,
-    };
-  }, [user, profile, holdings, markets]);
 
   return (
     <div id="home" className="space-y-16 pb-16">
@@ -304,50 +267,6 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         />
       ) : (
         <>
-      {/* Real-time Account Notice / Admin Update Banner (Signed-in Users Only) */}
-      {user &&
-        profile &&
-        (profile.status !== 'active' || unreadAdminTx.length > 0 || pendingTxCount > 0) && (
-          <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
-            <div
-              className={`rounded-xl border p-4 flex flex-wrap items-center justify-between gap-4 text-xs ${
-                profile.status === 'suspended'
-                  ? 'bg-rose-500/10 border-rose-500/30 text-rose-800 dark:text-rose-200'
-                  : 'bg-amber-500/10 border-amber-500/30 text-slate-800 dark:text-slate-200'
-              }`}
-            >
-              <div className="flex items-start gap-2.5">
-                <Bell className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />
-                <div className="space-y-0.5">
-                  {profile.status !== 'active' && (
-                    <p className="font-semibold capitalize">
-                      Account status: {profile.status}. Review details with our 24/7 support desk.
-                    </p>
-                  )}
-                  {unreadAdminTx.length > 0 && (
-                    <p>
-                      <strong>{unreadAdminTx.length} new desk update{unreadAdminTx.length === 1 ? '' : 's'}:</strong>{' '}
-                      {unreadAdminTx[0].title}
-                    </p>
-                  )}
-                  {pendingTxCount > 0 && (
-                    <p className="text-slate-600 dark:text-slate-300">
-                      {pendingTxCount} pending transaction{pendingTxCount === 1 ? '' : 's'} currently pending from {supportSettings.brokerName}.
-                    </p>
-                  )}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('account_holders')}
-                className="px-3.5 py-1.5 rounded-md bg-amber-500 text-slate-950 font-semibold hover:bg-amber-400 whitespace-nowrap shrink-0"
-              >
-                View Updates
-              </button>
-            </div>
-          </section>
-        )}
-
       {/* 1. Primary Hero Split — Real Institutional Brokerage Front Page */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
@@ -565,17 +484,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         onNavigate={(v, p) => onNavigate(v, p)}
       />
 
-      {/* 7. Historical Portfolio Performance Chart */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <PortfolioPerformanceChart
-          totalEquityUsd={totalEquity}
-          cashUsdBalance={cashUsdBalance}
-          costBasisUsd={costBasis}
-          isSignedIn={Boolean(user)}
-        />
-      </section>
-
-      {/* 9. Core Capabilities Asymmetric Bento Grid */}
+      {/* 7. Core Capabilities Asymmetric Bento Grid */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="mb-8">
           <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 [text-wrap:balance]">

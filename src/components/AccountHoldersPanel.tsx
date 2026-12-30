@@ -13,11 +13,13 @@ import {
 import type { User } from 'firebase/auth';
 import {
   ArrowRight,
+  BarChart3,
   Bell,
   Bot,
   CheckCircle2,
   ClipboardList,
   Fingerprint,
+  HardDrive,
   KeyRound,
   Search,
   Send,
@@ -30,6 +32,8 @@ import {
 import { AccountHolderAuthForm } from './AccountHolderAuthForm';
 import { CustomerSettingsPanel } from './CustomerSettingsPanel';
 import { SettlementHistoryBoard } from './SettlementHistoryBoard';
+import { PortfolioAnalyticsTab } from './PortfolioAnalyticsTab';
+import { GoogleDriveVault } from './GoogleDriveVault';
 import {
   BOOTSTRAP_ADMIN_EMAIL,
   buildFirestoreErrorInfo,
@@ -132,7 +136,7 @@ export const AccountHoldersPanel: React.FC<AccountHoldersPanelProps> = ({
   onNavigate,
 }) => {
   const supportSettings = useSupportSettings();
-  const [dashboardTab, setDashboardTab] = useState<'overview' | 'enquiries' | 'settings' | 'history'>('overview');
+  const [dashboardTab, setDashboardTab] = useState<'overview' | 'analytics' | 'drive' | 'enquiries' | 'settings' | 'history'>('overview');
   const [displayNameDraft, setDisplayNameDraft] = useState(profile?.displayName ?? '');
   const [savingProfile, setSavingProfile] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
@@ -606,6 +610,8 @@ export const AccountHoldersPanel: React.FC<AccountHoldersPanelProps> = ({
         {(
           [
             { id: 'overview', label: 'Overview', icon: ShieldCheck },
+            { id: 'analytics', label: 'Analytics', icon: BarChart3 },
+            { id: 'drive', label: 'Drive Vault', icon: HardDrive },
             { id: 'enquiries', label: `Enquiries (${tickets.length})`, icon: ClipboardList },
             { id: 'settings', label: 'Settings', icon: Settings },
             { id: 'history', label: `History (${transactions.length + trades.length})`, icon: Bell },
@@ -629,6 +635,48 @@ export const AccountHoldersPanel: React.FC<AccountHoldersPanelProps> = ({
           );
         })}
       </div>
+
+      {/* Analytics Tab: Recharts ROI Charts, Allocation Donut & Price Alert Widget */}
+      {dashboardTab === 'analytics' && (
+        <PortfolioAnalyticsTab
+          embedded
+          user={user}
+          profile={profile}
+          holdings={holdings}
+          markets={markets}
+          trades={trades}
+          onRequireSignIn={onRequireSignIn}
+          onNavigateTrading={(pair) => onNavigate('trading', pair)}
+        />
+      )}
+
+      {/* Drive Vault Tab: Real Google Drive integration for KYC docs & portfolio CSV exports */}
+      {dashboardTab === 'drive' && (
+        <GoogleDriveVault
+          title="My Google Drive Document Vault"
+          subtitle="Upload KYC documents, store statements, or export your portfolio snapshot straight to your Google Drive."
+          exportCsvLabel="Export Portfolio CSV"
+          buildExportCsv={() => {
+            const rows: string[] = [
+              'Type,Asset/Title,Quantity,Price/AmountUSD,Status',
+              ...holdings.map((h) => {
+                const live = markets.find((m) => m.symbol === h.assetSymbol)?.price ?? h.avgCostUsd;
+                return `Holding,${h.assetSymbol},${h.quantity},${(h.quantity * live).toFixed(2)},Active`;
+              }),
+              ...transactions.slice(0, 50).map(
+                (t) =>
+                  `Transaction,"${t.title.replace(/"/g, '""')}",1,${t.amountUsd.toFixed(2)},${t.status}`
+              ),
+            ];
+            return {
+              filename: `${supportSettings.brokerName.replace(/\s+/g, '_')}_Portfolio_${new Date()
+                .toISOString()
+                .slice(0, 10)}.csv`,
+              content: rows.join('\n'),
+            };
+          }}
+        />
+      )}
 
       {/* Settings Tab: Full Customer Settings + Optional Passport/Driver's License Upload */}
       {dashboardTab === 'settings' && (
